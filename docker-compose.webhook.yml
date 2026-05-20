@@ -1,0 +1,16 @@
+# Drop-in override that adds the appointment webhook to any OpenMRS O3 deployment.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.webhook.yml up -d
+#
+# Required env vars (set in .env or export before running):
+#   APPOINTMENT_WEBHOOK_URL      - e.g. https://intake.hospital.nl/api/appointments/{organizationKey}
+#   APPOINTMENT_ORGANIZATION_KEY - e.g. my-hospital
+#   OPENMRS_TAG                  - OpenMRS frontend version to wrap (default: 3.5.0)
+
+services:
+  frontend:
+    image: ghcr.io/${GITHUB_REPOSITORY_OWNER:-your-org}/openmrs-appointment-webhook:${OPENMRS_TAG:-3.5.0}
+    environment:
+      APPOINTMENT_WEBHOOK_URL: ${APPOINTMENT_WEBHOOK_URL}
+      APPOINTMENT_ORGANIZATION_KEY: ${APPOINTMENT_ORGANIZATION_KEY}

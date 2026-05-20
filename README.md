@@ -252,6 +252,62 @@ If you would like to use grafana in your distro, you just need to copy over `doc
 | `CERT_RSA_KEY_SIZE` | `4096` | RSA key size for certificates |
 | `CERT_PROFILE` | (empty) | Certificate profile: `classic` (90 days), `tlsserver` (45 days), or `shortlived` (6 days). Auto-set to `shortlived` for IP addresses |
 
+## Appointment Webhook Integration
+
+This distribution includes an optional appointment webhook that fires a `POST` request to an external intake service whenever an appointment is created or updated in OpenMRS.
+
+### Adding the webhook to any OpenMRS O3 deployment
+
+No code changes are required. A pre-built Docker image is published automatically to the GitHub Container Registry on every push to `main`.
+
+**Step 1 — add your webhook settings to `.env`:**
+
+```env
+APPOINTMENT_WEBHOOK_URL=https://intake.hospital.nl/api/appointments/{organizationKey}
+APPOINTMENT_ORGANIZATION_KEY=my-hospital
+OPENMRS_TAG=3.5.0
+```
+
+**Step 2 — start with the webhook overlay:**
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.webhook.yml up -d
+```
+
+That is all. The overlay replaces the standard frontend image with a wrapper image that injects the interceptor script at container startup. The rest of the stack (gateway, backend, db) is unchanged.
+
+### Payload sent to the webhook
+
+```json
+{
+  "appointmentUuid": "...",
+  "patientUuid": "...",
+  "patientName": "John Doe",
+  "patientPhone": "0612345678",
+  "patientEmail": "patient@example.com",
+  "startDateTime": "2024-06-01T09:00:00.000Z",
+  "status": "Scheduled",
+  "location": "Outpatient Clinic",
+  "instructions": "Bring previous results"
+}
+```
+
+The `X-Organization-Key` header is also sent with each request.
+
+### How it works
+
+The `webhook/` directory contains a minimal Dockerfile that wraps the official `openmrs/openmrs-reference-application-3-frontend` image. At container startup it:
+
+1. Substitutes `APPOINTMENT_WEBHOOK_URL` and `APPOINTMENT_ORGANIZATION_KEY` into `webhook-init.js`
+2. Injects a `<script>` tag into `index.html`
+3. Hands off to the original `startup.sh`
+
+The interceptor patches `window.fetch` to detect appointment API calls (`/ws/rest/v1/appointment`) and forwards the response data to the configured webhook URL.
+
+### Publishing a new version
+
+The GitHub Actions workflow (`.github/workflows/publish-webhook.yml`) builds and pushes the image automatically. To wrap a different OpenMRS version, trigger the workflow manually and set the `openmrs_tag` input.
+
 ## Contributing to the configuration
 
 This project uses the [Initializer](https://github.com/mekomsolutions/openmrs-module-initializer) module
