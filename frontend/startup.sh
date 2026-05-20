@@ -66,4 +66,21 @@ if [ -f "$manifest" ]; then
   envsubst '${IMPORTMAP_URL} ${SPA_PATH} ${API_URL}' < "$manifest" | sponge "$manifest"
 fi
 
+# Substitute appointment webhook env vars into the SPA config at runtime
+if [ -f "/usr/share/nginx/html/config-core_demo.json" ]; then
+  envsubst '${APPOINTMENT_WEBHOOK_URL} ${APPOINTMENT_ORGANIZATION_KEY}' \
+    < "/usr/share/nginx/html/config-core_demo.json" | sponge "/usr/share/nginx/html/config-core_demo.json"
+fi
+
+# Substitute webhook env vars into the interceptor script and inject it into the SPA
+if [ -f "/usr/share/nginx/html/webhook-init.js" ]; then
+  envsubst '${APPOINTMENT_WEBHOOK_URL} ${APPOINTMENT_ORGANIZATION_KEY}' \
+    < "/usr/share/nginx/html/webhook-init.js" | sponge "/usr/share/nginx/html/webhook-init.js"
+fi
+
+if [ -f "/usr/share/nginx/html/index.html" ] && [ -f "/usr/share/nginx/html/webhook-init.js" ]; then
+  sed -i 's|</head>|<script src="/openmrs/spa/webhook-init.js"></script></head>|' \
+    "/usr/share/nginx/html/index.html"
+fi
+
 exec nginx -g "daemon off;"

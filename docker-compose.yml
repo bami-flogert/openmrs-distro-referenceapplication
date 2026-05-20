@@ -9,13 +9,19 @@ services:
       - "80:80"
 
   frontend:
-    image: openmrs/openmrs-reference-application-3-frontend:${TAG:-qa}
+    image: openmrs-frontend-webhook:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     restart: "unless-stopped"
     environment:
       SPA_PATH: /openmrs/spa
       API_URL: /openmrs
       SPA_CONFIG_URLS: /openmrs/spa/config-core_demo.json
       SPA_DEFAULT_LOCALE:
+      # Appointment webhook – set these to point at your intake service
+      APPOINTMENT_WEBHOOK_URL: ${APPOINTMENT_WEBHOOK_URL:-http://localhost:5001/api/appointments/{organizationKey}}
+      APPOINTMENT_ORGANIZATION_KEY: ${APPOINTMENT_ORGANIZATION_KEY:-demo-hospital}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/"]
       timeout: 5s
@@ -35,6 +41,9 @@ services:
       OMRS_CONFIG_CONNECTION_DATABASE: openmrs
       OMRS_CONFIG_CONNECTION_USERNAME: ${OMRS_DB_USER:-openmrs}
       OMRS_CONFIG_CONNECTION_PASSWORD: ${OMRS_DB_PASSWORD:-openmrs}
+      OMRS_DEV_DEBUG_PORT: "5005"
+    ports:
+      - "5005:5005" # Debug port
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/openmrs"]
       timeout: 5s

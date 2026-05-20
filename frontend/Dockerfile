@@ -1,8 +1,9 @@
 # syntax=docker/dockerfile:1.3
+
 #--------------------------------------------
-# Dev Stage - Assembles and Builds Frontend
+# Stage 1 – Assemble and build the O3 SPA
 #--------------------------------------------
-FROM --platform=$BUILDPLATFORM node:22-alpine as dev
+FROM --platform=$BUILDPLATFORM node:22-alpine AS dev
 
 ARG APP_SHELL_VERSION=next
 
@@ -18,7 +19,7 @@ RUN npx --legacy-peer-deps openmrs@${APP_SHELL_VERSION:-next} build --build-conf
 RUN if [ ! -f ./spa/index.html ]; then echo 'Build failed. Please check the logs above for details. This may have happened because of an update to a library that OpenMRS depends on.'; exit 1; fi
 
 #--------------------------------------------
-# Runtime Stage - Published Image
+# Stage 2 – Runtime image (nginx)
 #--------------------------------------------
 FROM nginx:1.28-alpine
 
@@ -31,11 +32,14 @@ RUN apk update && \
 RUN rm -rf /usr/share/nginx/html/*
 
 COPY startup.sh /usr/local/bin/startup.sh
-RUN chmod +x /usr/local/bin/startup.sh
+RUN sed -i 's/\r$//' /usr/local/bin/startup.sh && chmod +x /usr/local/bin/startup.sh
 
 COPY nginx.conf /etc/nginx/nginx.conf
 
 COPY --from=dev /app/spa /usr/share/nginx/html
 COPY config-core_demo.json /usr/share/nginx/html
+
+# Appointment webhook interceptor – substituted and injected at container start by startup.sh
+COPY webhook-init.js /usr/share/nginx/html/webhook-init.js
 
 CMD ["/usr/local/bin/startup.sh"]
