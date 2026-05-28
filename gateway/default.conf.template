@@ -64,15 +64,13 @@ server {
   resolver 127.0.0.11 valid=30s ipv6=off;
 
   location /openmrs/spa/ {
-    set $frontend http://frontend;
     rewrite ^/openmrs/spa/(.*) /$1 break;
-    proxy_pass $frontend;
+    proxy_pass http://frontend;
   }
 
   location /openmrs {
-    set $backend http://backend:8080;
     proxy_read_timeout 300s;
-    proxy_pass $backend;
+    proxy_pass http://backend:8080;
   }
 
   location /grafana {
@@ -91,5 +89,24 @@ server {
 
   location = / {
     return 301 /openmrs/spa/home;
+  }
+
+  # Proxy for the appointment webhook — avoids CORS by keeping the request same-origin.
+  # The browser POSTs here; nginx forwards to the external intake service.
+  location = /openmrs/appointment-webhook {
+    set $webhook_upstream "${APPOINTMENT_WEBHOOK_URL}";
+    proxy_pass $webhook_upstream;
+    proxy_set_header Host              $proxy_host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Api-Key         "${APPOINTMENT_WEBHOOK_API_KEY}";
+    proxy_ssl_server_name on;
+
+    add_header Access-Control-Allow-Origin  "*" always;
+    add_header Access-Control-Allow-Headers "Content-Type, X-Organization-Key, Accept" always;
+
+    if ($request_method = OPTIONS) {
+      add_header Access-Control-Allow-Methods "POST, OPTIONS";
+      return 204;
+    }
   }
 }

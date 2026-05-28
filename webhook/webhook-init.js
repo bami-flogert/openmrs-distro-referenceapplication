@@ -1,8 +1,10 @@
 (function () {
-  var WEBHOOK_URL = '${APPOINTMENT_WEBHOOK_URL}';
+  // Fixed same-origin proxy path — the gateway forwards this to the intake service.
+  // Keeping it same-origin avoids CORS entirely.
+  var WEBHOOK_URL = '/openmrs/appointment-webhook';
   var ORG_KEY = '${APPOINTMENT_ORGANIZATION_KEY}';
 
-  if (!WEBHOOK_URL) return;
+  if (!ORG_KEY) return;
 
   // OpenMRS status → FHIR R4 Appointment status code
   var STATUS_MAP = {

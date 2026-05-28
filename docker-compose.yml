@@ -1,12 +1,18 @@
 services:
   gateway:
-    image: openmrs/openmrs-reference-application-3-gateway:${TAG:-qa}
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
     restart: "unless-stopped"
     depends_on:
       - frontend
       - backend
     ports:
       - "80:80"
+    environment:
+      # Forwarded to the nginx template so the proxy_pass is set at startup
+      APPOINTMENT_WEBHOOK_URL: ${APPOINTMENT_WEBHOOK_URL:-http://localhost:5001/api/appointments}
+      APPOINTMENT_WEBHOOK_API_KEY: ${APPOINTMENT_WEBHOOK_API_KEY:-}
 
   frontend:
     image: openmrs-frontend-webhook:local
