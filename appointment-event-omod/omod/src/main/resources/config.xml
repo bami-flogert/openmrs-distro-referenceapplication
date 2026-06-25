@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module configVersion="1.6">
+
+    <id>appointmentevent</id>
+    <name>Appointment Event Module</name>
+    <version>1.0.0-SNAPSHOT</version>
+    <package>nl.avans.openmrs.appointmentevent</package>
+    <author>Avans Team</author>
+    <description>
+        Publishes appointment create/update/cancel events to an external, loosely coupled
+        communication module via the OpenMRS Event module (ActiveMQ). Adds no changes to
+        OpenMRS core or the Bahmni appointments module.
+    </description>
+
+    <activator>nl.avans.openmrs.appointmentevent.AppointmentEventActivator</activator>
+
+    <require_version>2.3.0</require_version>
+
+    <require_modules>
+        <require_module>org.openmrs.event</require_module>
+        <require_module>org.bahmni.module.appointments</require_module>
+    </require_modules>
+
+    <!-- Register the event-publishing advice against the Bahmni appointments service.
+         OpenMRS wraps the service with this advice at runtime; no service code is modified. -->
+    <advice>
+        <point>org.openmrs.module.appointments.service.AppointmentsService</point>
+        <class>nl.avans.openmrs.appointmentevent.advice.AppointmentEventAdvice</class>
+    </advice>
+
+    <globalProperty>
+        <property>appointmentevent.webhookUrl</property>
+        <defaultValue></defaultValue>
+        <description>
+            FHIR intake endpoint of the communication module, including the organization key in the
+            path, e.g. http://host.docker.internal:5001/fhir/Appointment/default .
+            When empty, events are still published on the broker but no webhook is called.
+        </description>
+    </globalProperty>
+    <globalProperty>
+        <property>appointmentevent.apiKey</property>
+        <defaultValue></defaultValue>
+        <description>Value sent as the X-Api-Key header for intake authentication (e.g. change-me-in-prod).</description>
+    </globalProperty>
+
+</module>
