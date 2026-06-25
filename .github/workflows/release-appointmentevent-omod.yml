@@ -1,0 +1,65 @@
+name: Release Appointment Event OMOD
+
+# Push a tag like 'appointmentevent-v1.0.0' to build the .omod and publish it
+# as a downloadable GitHub Release asset. Admins then just upload the .omod
+# into a running OpenMRS via Administration -> Manage Modules.
+
+on:
+  push:
+    tags:
+      - 'appointmentevent-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (e.g. 1.0.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+          cache: maven
+
+      - name: Derive version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME#appointmentevent-v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set module version
+        working-directory: appointment-event-omod
+        run: |
+          mvn -B versions:set -DnewVersion=${{ steps.ver.outputs.version }} -DgenerateBackupPoms=false
+          sed -i "s|<version>.*-SNAPSHOT</version>|<version>${{ steps.ver.outputs.version }}</version>|" \
+            omod/src/main/resources/config.xml
+
+      - name: Build OMOD
+        working-directory: appointment-event-omod
+        run: mvn -B clean package
+
+      - name: Publish release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: appointment-event-omod/omod/target/*.omod
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+      - name: Upload artifact (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: appointmentevent-omod-${{ steps.ver.outputs.version }}
+          path: appointment-event-omod/omod/target/*.omod
